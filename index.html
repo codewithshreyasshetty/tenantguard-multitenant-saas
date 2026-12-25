@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TenantGuard — Multi-Tenant SaaS Platform</title>
+<style>
+  :root{--bg:#0b1020;--card:#141b33;--line:#26315a;--text:#e8ecff;--muted:#9aa7d4;--accent:#6ee7b7;--accent2:#818cf8;--warn:#fbbf24;--bad:#f87171}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#24306b,var(--bg));color:var(--text)}
+  header{padding:2.2rem 1.2rem 1rem;max-width:1080px;margin:auto}
+  h1{font-size:2.4rem;margin:.2rem 0} h1 .g{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:720px;line-height:1.55}
+  main{max-width:1080px;margin:auto;padding:0 1.2rem 3rem;display:grid;gap:1rem}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem}
+  .card h2{font-size:1rem;margin:.1rem 0 .8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  button{background:#1d2750;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.5rem .9rem;cursor:pointer;font:inherit}
+  button:hover{border-color:var(--accent)} button.active{background:var(--accent);color:#06251a;font-weight:700}
+  .bar{height:10px;background:#0b1020;border-radius:99px;overflow:hidden;margin:.35rem 0 .8rem}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .5s}
+  .plan{cursor:pointer} .plan.active{outline:2px solid var(--accent)} .price{font-size:1.7rem;font-weight:800}
+  table{width:100%;border-collapse:collapse;font-size:.92rem} td,th{padding:.45rem .4rem;border-bottom:1px solid var(--line);text-align:left}
+  .ok{color:var(--accent)} .no{color:var(--bad)} .mono{font-family:ui-monospace,monospace;font-size:.88rem}
+  #audit{list-style:none;margin:0;padding:0;font-size:.9rem} #audit li{padding:.4rem 0;border-bottom:1px solid var(--line)}
+  #verdict{min-height:1.4em;font-weight:600}
+  footer{max-width:1080px;margin:auto;padding:0 1.2rem 2rem;color:var(--muted);font-size:.9rem}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="mono" style="color:var(--accent)">FULL-STACK SaaS · AUTH · RBAC · BILLING PLANS · AUDIT</div>
+  <h1>🛡️ <span class="g">TenantGuard</span></h1>
+  <p class="sub">A multi-tenant SaaS workspace platform. Every session is bound to one tenant,
+  roles gate every write, plan limits are enforced server-side, and every sensitive action
+  lands in an audit trail. Try the live demo below — it mirrors the Python backend's rules.</p>
+  <p>
+    <button id="t-acme" class="active" onclick="switchTenant('acme')">🏢 Acme Labs (owner)</button>
+    <button id="t-beta" onclick="switchTenant('beta')">🏢 Beta Co (owner)</button>
+    <button onclick="probe()">🕵️ Try reading the other tenant's project</button>
+  </p>
+  <p id="verdict"></p>
+</header>
+<main>
+  <section class="row">
+    <div class="card"><h2>Usage — <span id="u-tenant">acme-labs</span></h2>
+      Seats <span id="u-seats"></span><div class="bar"><i id="b-seats"></i></div>
+      Projects <span id="u-projects"></span><div class="bar"><i id="b-projects"></i></div>
+      <button onclick="addProject()">+ Create project</button>
+      <span id="limit-msg" class="mono"></span>
+    </div>
+    <div class="card"><h2>Projects (tenant-scoped)</h2><ul id="projects"></ul></div>
+    <div class="card"><h2>Audit trail (admin+)</h2><ul id="audit"></ul></div>
+  </section>
+  <section class="row" id="plans"></section>
+  <section class="card"><h2>Role matrix — enforced in the service layer, not the UI</h2>
+    <table><tr><th>Action</th><th>Owner</th><th>Admin</th><th>Member</th><th>Viewer</th></tr>
+    <tr><td>Change plan / billing</td><td class="ok">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
+    <tr><td>Invite / remove members, change roles</td><td class="ok">✓</td><td class="ok">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+    <tr><td>Read audit trail, delete projects</td><td class="ok">✓</td><td class="ok">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+    <tr><td>Create projects</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="no">✗</td></tr>
+    <tr><td>Read own tenant's data</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+    <tr><td>Read another tenant's data</td><td class="no">404</td><td class="no">404</td><td class="no">404</td><td class="no">404</td></tr></table>
+  </section>
+</main>
+<footer>Backend: Python stdlib + SQLite · PBKDF2 password hashing · hashed session tokens ·
+parameterised queries · 25 tests. Run it: <span class="mono">python3 -m app.server</span> ·
+Demo data only — no real accounts or payments.</footer>
+<script>
+const PLANS={free:{price:0,seats:3,projects:2},pro:{price:499,seats:15,projects:25},business:{price:1499,seats:100,projects:500}};
+const state={
+ acme:{slug:'acme-labs',plan:'free',seats:3,projects:['Acme Secret Roadmap','Acme Mobile App'],audit:['auth.login — owner@acme.test','member.invited — view@acme.test as viewer','project.created — Acme Secret Roadmap']},
+ beta:{slug:'beta-co',plan:'pro',seats:5,projects:['Beta Launch Plan'],audit:['auth.login — owner@beta.test','billing.plan_changed — free → pro, INR 499']}};
+let cur='acme';
+const $=id=>document.getElementById(id);
+function render(){
+ const t=state[cur],p=PLANS[t.plan];
+ $('u-tenant').textContent=t.slug+' · '+t.plan;
+ $('u-seats').textContent=`${t.seats}/${p.seats}`;$('b-seats').style.width=Math.min(100,t.seats/p.seats*100)+'%';
+ $('u-projects').textContent=`${t.projects.length}/${p.projects}`;$('b-projects').style.width=Math.min(100,t.projects.length/p.projects*100)+'%';
+ $('projects').innerHTML=t.projects.map(x=>`<li>📁 ${x}</li>`).join('');
+ $('audit').innerHTML=t.audit.slice(-5).reverse().map(x=>`<li class="mono">${x}</li>`).join('');
+ $('plans').innerHTML=Object.entries(PLANS).map(([n,p])=>`
+   <div class="card plan ${t.plan===n?'active':''}" onclick="setPlan('${n}')">
+     <h2>${n}</h2><div class="price">₹${p.price}<small style="font-size:.9rem;color:var(--muted)">/mo</small></div>
+     <p class="sub">${p.seats} seats · ${p.projects} projects</p>
+     <button>${t.plan===n?'Current plan':'Switch (owner only)'}</button></div>`).join('');
+ $('t-acme').classList.toggle('active',cur==='acme');$('t-beta').classList.toggle('active',cur==='beta');
+}
+function switchTenant(t){cur=t;$('verdict').textContent='';$('limit-msg').textContent='';render()}
+function probe(){const other=cur==='acme'?'Beta Co':'Acme Labs';
+ $('verdict').innerHTML=`<span class="no">404 Not Found</span> — ${other}'s project id returns the same response as a non-existent id. No probing, no leak.`;
+ state[cur].audit.push('security.probe_blocked — cross-tenant read returned 404');render()}
+function addProject(){const t=state[cur],p=PLANS[t.plan];
+ if(t.projects.length>=p.projects){$('limit-msg').innerHTML=`<span class="no">402: ${t.plan} plan allows ${p.projects} projects — upgrade below.</span>`;return}
+ const name='Project '+(t.projects.length+1);t.projects.push(name);
+ t.audit.push('project.created — '+name);$('limit-msg').textContent='';render()}
+function setPlan(n){const t=state[cur];if(t.plan===n)return;
+ const due=Math.round((PLANS[n].price-PLANS[t.plan].price)*20/30);
+ t.audit.push(`billing.plan_changed — ${t.plan} → ${n}, amount due INR ${due} (prorated, day 10)`);
+ t.plan=n;$('verdict').innerHTML=`<span class="ok">Plan changed to ${n}</span> — prorated amount due ₹${due}, recorded as a subscription event + audit row.`;render()}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+Acme usage (free plan): {'tenant': 'acme-labs', 'plan': 'free', 'seats_used': 3, 'seats_limit': 3, 'projects_used': 2, 'projects_limit': 2, 'monthly_price_inr': 0}
+Isolation: Beta reading Acme's project -> NotFound (no id probing)
+RBAC: viewer creating a project -> PermissionDenied
+Plan limit: free plan allows 2 projects; upgrade for more
+Upgrade free -> pro on day 10: {'from_plan': 'free', 'to_plan': 'pro', 'amount_due_inr': 333}
+Acme usage (pro plan): {'tenant': 'acme-labs', 'plan': 'pro', 'seats_used': 3, 'seats_limit': 15, 'projects_used': 3, 'projects_limit': 25, 'monthly_price_inr': 499}
+
+Audit trail (newest first):
+  2026-12-25T04:53:59+00:00  project.created        Third project on free plan
+  2026-12-25T04:53:59+00:00  billing.plan_changed   free -> pro, amount due INR 333
+  2026-12-25T04:53:59+00:00  project.created        Acme Mobile App
+  2026-12-25T04:53:59+00:00  project.created        Acme Secret Roadmap
+  2026-12-25T04:53:59+00:00  auth.login             view@acme.test
+  2026-12-25T04:53:59+00:00  member.invited         view@acme.test as viewer
+  2026-12-25T04:53:59+00:00  member.invited         dev@acme.test as member
+  2026-12-25T04:53:59+00:00  auth.login             owner@acme.test
+
+Benchmark: 400 creates in 0.008s (49,368/s); 400 tenant-scoped lists of 403 projects in 0.153s (2,612/s)
